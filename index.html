@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hammerhead Drone</title>
+<meta name="claude:search" content="An interactive 3D model of an underwater drone shaped like a hammerhead shark, with four rotatable ducted thrusters, a front camera and two LED lights. Drag to orbit, scroll or pinch to zoom, jump to front, side, rear, top and bottom views, tilt the thrusters to see vectored thrust, and switch between a studio and an ocean scene. It works like a product turntable or CAD model viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, precise product viewer; the model is the page
+   IDEA: an engineering turntable, the stage a design review uses
+   PICTURE: the drone itself, full-bleed, lit like a studio product shot
+   COLOUR and TYPE: cool studio white, graphite ink, signal blue for active state; Archivo
+   LAYOUT: full-screen stage, title top-left, control dock at the bottom, labels float on parts */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9edf1,#101418);
+  --s1:light-dark(#f5f7f9,#2a323c);
+  --s2:light-dark(#c3cbd4,#0a0d11);
+  --ink:light-dark(#121820,#e8edf2);
+  --muted:light-dark(#566170,#9ca8b5);
+  --panel:light-dark(rgba(255,255,255,.86),rgba(20,25,31,.86));
+  --line:light-dark(#d1d8df,#313a45);
+  --on:light-dark(#0d5bd7,#4f9bff);
+  --onink:#ffffff}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 38%,var(--s1),var(--s2) 80%)}
+body.ocean #stage{background:radial-gradient(140% 100% at 50% -5%,#3b93b8 0%,#0d4565 42%,#04182a 100%)}
+#stage canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#stage canvas:active{cursor:grabbing}
+.top{position:fixed;top:0;left:0;right:0;pointer-events:none;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px))}
+h1{margin:0;font-size:clamp(24px,3.2vw,34px);line-height:1.05;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--muted);max-width:52ch;font-size:14px}
+.hint{margin:4px 0 0;color:var(--muted);font-size:13px}
+body.ocean .top{color:#eef8ff}
+body.ocean .sub,body.ocean .hint{color:#a6cbe0}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:15px;pointer-events:none}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;transition:opacity .25s}
+.tag i{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:var(--on);border:2px solid var(--onink);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.tag span{position:absolute;left:10px;top:-24px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.tag.hide{opacity:0}
+.tag.dim{opacity:.25}
+.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);
+  width:min(860px,calc(100% - 2 * max(16px,env(safe-area-inset-left,0px))));
+  background:var(--panel);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+  border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:grid;gap:4px;box-shadow:0 12px 32px rgba(10,20,30,.14)}
+.row{display:flex;align-items:center;gap:10px}
+.lab{flex:none;width:54px;font-size:12.5px;color:var(--muted);font-weight:600}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;flex:1}
+.chips::-webkit-scrollbar{display:none}
+button{flex:none;font:inherit;font-size:13.5px;font-weight:500;color:var(--ink);background:transparent;border:1px solid var(--line);
+  border-radius:999px;min-height:36px;padding:0 13px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--muted)}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--onink)}
+button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+.deg{opacity:.7;margin-left:5px;font-variant-numeric:tabular-nums}
+#readout{flex:none;font-size:12.5px;color:var(--muted);white-space:nowrap;padding-right:4px}
+@media (pointer:coarse){button{min-height:44px}}
+@media (max-width:700px){#readout{display:none}.hint{display:none}.sub{font-size:13px}}
+@media (max-width:420px){.lab{width:44px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="tags"></div>
+<header class="top">
+  <h1>Hammerhead Drone</h1>
+  <p class="sub">Underwater drone concept with four rotatable ducted thrusters, a front camera and two LED lights, shown on the ocean floor.</p>
+  <p class="hint">Drag to orbit, scroll or pinch to zoom, right-drag to pan. Double-click a part to focus on it.</p>
+</header>
+<div id="loading">Loading the 3D model…</div>
+<nav class="dock" aria-label="Model controls">
+  <div class="row"><span class="lab">View</span>
+    <div class="chips" id="views">
+      <button type="button" id="v-persp" data-view="persp" aria-pressed="true">Perspective</button>
+      <button type="button" id="v-front" data-view="front" aria-pressed="false">Front</button>
+      <button type="button" id="v-side" data-view="side" aria-pressed="false">Side</button>
+      <button type="button" id="v-rear" data-view="rear" aria-pressed="false">Rear</button>
+      <button type="button" id="v-top" data-view="top" aria-pressed="false">Top</button>
+      <button type="button" id="v-bottom" data-view="bottom" aria-pressed="false">Bottom</button>
+    </div>
+  </div>
+  <div class="row"><span class="lab">Thrust</span>
+    <div class="chips" id="thrust">
+      <button type="button" id="t-level" data-dir="level" aria-pressed="true">Level</button>
+      <button type="button" id="t-fwd" data-dir="fwd" aria-pressed="false">Forward<span class="deg">0°</span></button>
+      <button type="button" id="t-back" data-dir="back" aria-pressed="false">Backward<span class="deg">180°</span></button>
+      <button type="button" id="t-left" data-dir="left" aria-pressed="false">Left<span class="deg">−90°</span></button>
+      <button type="button" id="t-right" data-dir="right" aria-pressed="false">Right<span class="deg">+90°</span></button>
+    </div>
+    <span id="readout">All four motors upright</span>
+  </div>
+  <div class="row"><span class="lab">Show</span>
+    <div class="chips" id="toggles">
+      <button type="button" id="g-spin" data-tog="spin" aria-pressed="true">Spin propellers</button>
+      <button type="button" id="g-auto" data-tog="auto" aria-pressed="true">Turntable</button>
+      <button type="button" id="g-labels" data-tog="labels" aria-pressed="true">Labels</button>
+    </div>
+    <div class="chips" id="scenes" style="flex:none">
+      <button type="button" id="s-ocean" data-scene="ocean" aria-pressed="true">Ocean floor</button>
+      <button type="button" id="s-studio" data-scene="studio" aria-pressed="false">Studio</button>
+    </div>
+  </div>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+{
+const T = THREE, PI = Math.PI;
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), dock = $('.dock'), head = $('.top'), loading = $('#loading');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const Y = V(0, 1, 0);
+
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+} catch (e) {
+  loading.textContent = 'This browser could not start WebGL, so the 3D model cannot be shown.';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.88;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+stage.appendChild(renderer.domElement);
+
+const scene = new T.Scene();
+const pmrem = new T.PMREMGenerator(renderer);
+const studioEnv = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture;
+scene.environment = studioEnv;
+
+const camera = new T.PerspectiveCamera(30, 1, 0.05, 200);
+const controls = new T.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 1.4;
+controls.maxDistance = 42;
+controls.autoRotateSpeed = 0.7;
+controls.target.set(0, 0.2, 0);
+
+/* ---------- lights ---------- */
+const hemi = new T.HemisphereLight(0xffffff, 0xb9c2cb, 0.35);
+scene.add(hemi);
+const key = new T.DirectionalLight(0xffffff, 2.3);
+key.position.set(3, 9, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 25 });
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.025;
+scene.add(key);
+const rim = new T.DirectionalLight(0xdfeaff, 0.9);
+rim.position.set(-6, 3, -4);
+scene.add(rim);
+
+const ground = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShadowMaterial({ opacity: 0.2 }));
+ground.rotation.x = -PI / 2;
+ground.position.y = -0.95;
+ground.receiveShadow = true;
+scene.add(ground);
+
+/* ---------- geometry helpers ---------- */
+function cr(k, t) {
+  const n = k.length - 1, f = Math.min(Math.max(t, 0), 1) * n;
+  let i = Math.floor(f); if (i >= n) i = n - 1;
+  const u = f - i, p0 = k[Math.max(i - 1, 0)], p1 = k[i], p2 = k[i + 1], p3 = k[Math.min(i + 2, n)];
+  return 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+}
+
+// Lofts superellipse cross-sections along a path; map(s,u,v,station) returns [x,y,z].
+function loft(st, m, map, flip, closedS) {
+  const n = st.length, pos = new Float32Array(n * (m + 1) * 3), uv = new Float32Array(n * (m + 1) * 2), idx = [];
+  let p = 0, q = 0;
+  for (let i = 0; i < n; i++) {
+    const k = st[i], e = 2 / (k.p || 2);
+    for (let j = 0; j <= m; j++) {
+      const th = j / m * PI * 2, c = Math.cos(th), s = Math.sin(th);
+      const u = k.cu + k.a * Math.sign(c) * Math.abs(c) ** e;
+      const v = (k.cv || 0) + (s >= 0 ? k.bt : k.bb) * Math.sign(s) * Math.abs(s) ** e;
+      const P = map(k.s, u, v, k);
+      pos[p++] = P[0]; pos[p++] = P[1]; pos[p++] = P[2];
+      uv[q++] = i / (n - 1); uv[q++] = j / m;
+    }
+  }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m; j++) {
+    const a = i * (m + 1) + j, b = a + m + 1;
+    if (flip) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const N = g.attributes.normal.array;
+  const avg = (x, y) => { for (let c = 0; c < 3; c++) { const t = (N[x * 3 + c] + N[y * 3 + c]) / 2; N[x * 3 + c] = N[y * 3 + c] = t; } };
+  for (let i = 0; i < n; i++) avg(i * (m + 1), i * (m + 1) + m);
+  if (closedS) for (let j = 0; j <= m; j++) avg(j, (n - 1) * (m + 1) + j);
+  g.normalizeNormals();
+  return g;
+}
+
+function ring(ri, roF, btF, bbF, p) {
+  const st = [], n = 72;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n * 2 * PI, ro = roF(f);
+    st.push({ s: f, cu: (ri + ro) / 2, a: (ro - ri) / 2, bt: btF(f), bb: bbF(f), p });
+  }
+  return loft(st, 40, (f, u, v) => [u * Math.cos(f), v, u * Math.sin(f)], true, true);
+}
+
+function fin(k, span, dir) {
+  const st = [], N = 30;
+  for (let i = 0; i <= N; i++) {
+    const s = -0.15 + 1.15 * i / N, t = Math.max(s, 0);
+    const le = cr(k.le, t), te = cr(k.te, t);
+    const r = t > 0.8 ? Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) : 1;
+    const th = (k.th[0] + (k.th[1] - k.th[0]) * t) * r / 2 + 0.0008;
+    st.push({ s: s * span * dir, cu: (le + te) / 2, a: Math.max((le - te) / 2 * r, 0.002), bt: th, bb: th, p: 2 });
+  }
+  return loft(st, 28, (s, u, v) => [u, s, v], dir < 0, false);
+}
+
+function blade(rh, rt, chord) {
+  const st = [], N = 16;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, r = t > 0.72 ? Math.sqrt(Math.max(0, 1 - ((t - 0.72) / 0.28) ** 2)) : 1;
+    const th = 0.0055 * (1 - 0.5 * t) + 0.001;
+    st.push({ s: rh + (rt - rh) * t, cu: 0, a: Math.max(chord * (1 - 0.3 * t) / 2 * r, 0.002), bt: th, bb: th, p: 2, tw: (42 - 24 * t) * PI / 180 });
+  }
+  return loft(st, 14, (s, u, v, k) => {
+    const c = Math.cos(k.tw), sn = Math.sin(k.tw);
+    return [s, u * sn + v * c, u * c - v * sn];
+  }, false, false);
+}
+
+/* ---------- procedural textures ---------- */
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const line = (g, x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
+function noiseCanvas(w, h, lo, hi) {
+  const c = canvas(w, h), g = c.getContext('2d'), d = g.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) { const v = lo + Math.random() * (hi - lo); d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+  g.putImageData(d, 0, 0); return c;
+}
+function grain(g, W, H, cell, lo, hi, alpha, op = 'source-over') {
+  const n = noiseCanvas(Math.ceil(W / cell), Math.ceil(H / cell), lo, hi);
+  g.save(); g.globalAlpha = alpha; g.globalCompositeOperation = op; g.imageSmoothingEnabled = cell > 1;
+  g.drawImage(n, 0, 0, W, H); g.restore();
+}
+function tex(c, srgb, rep) {
+  const t = new T.CanvasTexture(c); t.flipY = false; t.anisotropy = ANISO;
+  if (srgb) t.encoding = T.sRGBEncoding;
+  if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+}
+// Painted composite: colour (paint mottling, light grime), bump (orange-peel grain, seams) and roughness (gloss variation).
+function paintSet(W, H, detail, shade = true) {
+  const C = canvas(W, H), B = canvas(W, H), R = canvas(W, H);
+  const X = { c: C.getContext('2d'), b: B.getContext('2d'), r: R.getContext('2d') };
+  if (shade) {
+    const gr = X.c.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#dce3ea'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(1, '#ffffff');
+    X.c.fillStyle = gr;
+  } else X.c.fillStyle = '#ffffff';
+  X.c.fillRect(0, 0, W, H);
+  grain(X.c, W, H, 28, 90, 166, 0.12, 'overlay');
+  grain(X.c, W, H, 3, 96, 160, 0.07, 'overlay');
+  grain(X.c, W, H, 48, 222, 255, 0.7, 'multiply');
+  X.b.fillStyle = '#808080'; X.b.fillRect(0, 0, W, H);
+  grain(X.b, W, H, 2, 112, 144, 1);
+  grain(X.b, W, H, 12, 110, 146, 0.5);
+  X.r.fillStyle = '#cccccc'; X.r.fillRect(0, 0, W, H);
+  grain(X.r, W, H, 20, 150, 255, 0.55);
+  grain(X.r, W, H, 2, 170, 240, 0.35);
+  if (detail) detail(X, W, H);
+  return { map: tex(C, true), bumpMap: tex(B), roughnessMap: tex(R) };
+}
+const SEAM = { c: '#9ea8b2', b: '#262626', r: '#ffffff' };
+const each = (X, fn) => { for (const k of 'cbr') fn(X[k], k); };
+const seam = (X, x0, y0, x1, y1) => each(X, (g, k) => { g.strokeStyle = SEAM[k]; g.lineWidth = k === 'c' ? 3 : 4; g.lineCap = 'round'; line(g, x0, y0, x1, y1); });
+function screw(X, x, y, r) {
+  each(X, (g, k) => {
+    g.fillStyle = { c: '#8a939c', b: '#333333', r: '#999999' }[k]; g.beginPath(); g.arc(x, y, r, 0, 2 * PI); g.fill();
+    g.fillStyle = { c: '#c6ccd3', b: '#b8b8b8', r: '#707070' }[k]; g.beginPath(); g.arc(x, y, r * 0.7, 0, 2 * PI); g.fill();
+    g.strokeStyle = { c: '#59616a', b: '#404040', r: '#bbbbbb' }[k]; g.lineWidth = 1.5; line(g, x - r * 0.5, y, x + r * 0.5, y);
+  });
+}
+function stamp(g, x, y, s, sx, sy) { g.save(); g.translate(x, y); g.scale(0.64 * sx, sy); g.fillText(s, 0, 0); g.restore(); }
+
+const X0 = -3.35, X1 = 1.25;
+const bodyTex = paintSet(2048, 1024, (X, W, H) => {
+  const ux = x => (x - X0) / (X1 - X0) * W;
+  [1.5, H / 2, H - 1.5].forEach(y => seam(X, 0, y, W, y));
+  [-1.8, 0.3].forEach(x => seam(X, ux(x), 0, ux(x), H));
+  each(X, (g, k) => {
+    g.fillStyle = { c: '#b1b9c2', b: '#d4d4d4', r: '#777777' }[k];
+    for (const x of [-1.8, 0.3]) for (let y = 12; y < H; y += 22) { g.beginPath(); g.arc(ux(x) + 10, y, 2.6, 0, 2 * PI); g.fill(); }
+    g.strokeStyle = SEAM[k]; g.lineWidth = k === 'c' ? 3 : 4;
+    rrect(g, ux(-1.66), H * 0.2, ux(-1.18) - ux(-1.66), H * 0.1, 14); g.stroke();
+    g.fillStyle = { c: '#2a3037', b: '#0c0c0c', r: '#f2f2f2' }[k];
+    [0.42, 0.49, 0.56, 0.63, 0.70].forEach(x => {
+      rrect(g, ux(x) - 4, H * 0.935, 8, H * 0.055, 4); g.fill();
+      rrect(g, ux(x) - 4, H * 0.51, 8, H * 0.055, 4); g.fill();
+    });
+  });
+  [[-1.62, 0.215], [-1.22, 0.215], [-1.62, 0.285], [-1.22, 0.285]].forEach(([x, v]) => screw(X, ux(x), v * H, 6));
+  const c = X.c;
+  c.fillStyle = '#56606c'; c.fillRect(ux(-2.9), H * 0.018, ux(0.15) - ux(-2.9), 4); c.fillRect(ux(-2.9), H * 0.482 - 4, ux(0.15) - ux(-2.9), 4);
+  c.font = '700 40px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  stamp(c, ux(-2.05), H * 0.058, 'HH-01', 1, -1);
+  stamp(c, ux(-2.05), H * 0.442, 'HH-01', -1, 1);
+});
+const L = 1.75;
+const hamTex = paintSet(2048, 1024, (X, W, H) => {
+  const uz = z => Math.acos(-z / L) / PI * W;
+  [1.5, H / 2, H - 1.5].forEach(y => seam(X, 0, y, W, y));
+  [-0.62, 0.62].forEach(z => {
+    seam(X, uz(z), H * 0.03, uz(z), H * 0.47);
+    for (let v = 0.08; v < 0.46; v += 0.08) screw(X, uz(z) + (z > 0 ? -14 : 14), v * H, 5);
+  });
+  each(X, (g, k) => {
+    g.fillStyle = { c: '#1f252c', b: '#1a1a1a', r: '#3a3a3a' }[k];
+    for (const z of [-0.95, 0.95]) { rrect(g, uz(z) - 40, H * 0.72, 80, H * 0.06, 18); g.fill(); }
+  });
+});
+const finTex = paintSet(1024, 512, null, false);
+const podTex = paintSet(2048, 512, (X, W, H) => {
+  const y0 = H * 0.29, h = H * 0.035, c = X.c;
+  c.save(); c.beginPath(); c.rect(0, y0, W, h); c.clip();
+  c.fillStyle = '#e5ae10'; c.fillRect(0, y0, W, h); c.fillStyle = '#1d2024';
+  for (let x = -40; x < W + 40; x += 40) { c.beginPath(); c.moveTo(x, y0); c.lineTo(x + 20, y0); c.lineTo(x + 20 - h, y0 + h); c.lineTo(x - h, y0 + h); c.fill(); }
+  c.restore();
+  X.r.fillStyle = '#909090'; X.r.fillRect(0, y0, W, h);
+  seam(X, 0, 1.5, W, 1.5); seam(X, 0, H - 1.5, W, H - 1.5);
+}, false);
+const carbonC = (() => {
+  const S = 256, n = 8, s = S / n, C = canvas(S, S), g = C.getContext('2d');
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const hz = (i + j) % 4 < 2;
+    const gr = hz ? g.createLinearGradient(0, j * s, 0, j * s + s) : g.createLinearGradient(i * s, 0, i * s + s, 0);
+    gr.addColorStop(0, '#14171a'); gr.addColorStop(0.5, '#474d55'); gr.addColorStop(1, '#14171a');
+    g.fillStyle = gr; g.fillRect(i * s, j * s, s, s);
+  }
+  grain(g, S, S, 1, 112, 144, 0.25, 'overlay');
+  return C;
+})();
+const brushedC = (() => {
+  const C = canvas(512, 512), g = C.getContext('2d');
+  g.fillStyle = '#b0b0b0'; g.fillRect(0, 0, 512, 512);
+  for (let k = 0; k < 2200; k++) {
+    const v = 120 + Math.random() * 135 | 0, y = Math.random() * 512, x = Math.random() * 512, l = 60 + Math.random() * 400;
+    g.strokeStyle = `rgba(${v},${v},${v},${0.15 + Math.random() * 0.35})`; g.lineWidth = 0.5 + Math.random() * 1.2;
+    line(g, x, y, x + l, y); line(g, x - 512, y, x - 512 + l, y);
+  }
+  return C;
+})();
+const blastC = noiseCanvas(512, 512, 96, 160);
+
+/* ---------- materials ---------- */
+const mats = [];
+const M = (o, Ctor = T.MeshPhysicalMaterial) => { const m = new Ctor(o); mats.push(m); return m; };
+const paint = { roughness: 0.42, bumpScale: 0.02, clearcoat: 0.75, clearcoatRoughness: 0.12 };
+const hullMat = M({ color: 0xf1f4f6, ...bodyTex, ...paint });
+const hamMat = M({ color: 0xf1f4f6, ...hamTex, ...paint });
+const finMat = M({ color: 0xe3e8ed, ...finTex, ...paint });
+const podMat = M({ color: 0xeef1f4, ...podTex, ...paint });
+const ductMat = M({ color: 0xffffff, map: tex(carbonC, true, [60, 12]), bumpMap: tex(carbonC, false, [60, 12]), bumpScale: 0.008, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06 });
+const metalMat = M({ color: 0xd2d7dd, map: tex(brushedC, true), roughnessMap: tex(brushedC), roughness: 0.45, metalness: 1 });
+const bladeMat = M({ color: 0xdfe3e8, map: tex(brushedC, true), roughnessMap: tex(brushedC), roughness: 0.38, metalness: 1, side: T.DoubleSide });
+const darkMat = M({ color: 0x14181d, roughness: 0.75, side: T.DoubleSide });
+const amberMat = M({ color: 0xe6a70b, bumpMap: tex(blastC), bumpScale: 0.006, roughnessMap: tex(blastC), roughness: 0.7, metalness: 0.15, clearcoat: 0.35, clearcoatRoughness: 0.25 });
+const bezelMat = M({ color: 0x2a2f35, roughnessMap: tex(brushedC), roughness: 0.5, metalness: 0.85 });
+const glassMat = M({ color: 0x080b10, roughness: 0.03, clearcoat: 1, iridescence: 0.7, iridescenceIOR: 1.5 });
+const ledMat = M({ color: 0xff5040, emissive: 0xff2a1a, emissiveIntensity: 2.4, roughness: 0.2 }, T.MeshStandardMaterial);
+
+const drone = new T.Group();
+scene.add(drone);
+drone.position.x = 1.19;
+function add(geo, mat, parent = drone) {
+  const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+
+/* ---------- body ---------- */
+const BW = [0.03, 0.12, 0.21, 0.31, 0.42, 0.53, 0.62, 0.66, 0.63, 0.50, 0.22];
+const BT = [0.04, 0.12, 0.20, 0.27, 0.34, 0.40, 0.44, 0.45, 0.40, 0.27, 0.10];
+const BB = [0.04, 0.10, 0.16, 0.21, 0.25, 0.28, 0.30, 0.30, 0.28, 0.20, 0.08];
+const BC = [0.06, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01, 0, 0, 0, 0];
+{
+  const st = [], N = 120;
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1);
+    st.push({ s: X0 + (X1 - X0) * t, cu: 0, cv: cr(BC, t), a: cr(BW, t), bt: cr(BT, t), bb: cr(BB, t), p: 2.4 });
+  }
+  add(loft(st, 72, (s, u, v) => [s, v, u], false, false), hullMat);
+}
+
+/* ---------- hammer head (cephalofoil) ---------- */
+const env = zn => Math.pow(Math.max(0, 1 - Math.abs(zn) ** 3.5), 1 / 3.5);
+const frontX = z => { const zn = z / L; return 1.3 - 0.06 * zn * zn + (0.47 - 0.05 * zn * zn) * env(zn); };
+{
+  const st = [], N = 110;
+  for (let i = 0; i < N; i++) {
+    const z = -L * Math.cos(PI * i / (N - 1)), zn = z / L, e = env(zn), e2 = e ** 0.85;
+    st.push({ s: z, cu: 1.3 - 0.06 * zn * zn, a: Math.max((0.47 - 0.05 * zn * zn) * e, 0.002),
+      bt: (0.2 - 0.03 * zn * zn) * e2 + 0.001, bb: (0.16 - 0.02 * zn * zn) * e2 + 0.001, p: 2.8 });
+  }
+  add(loft(st, 72, (s, u, v) => [u, v, s], true, false), hamMat);
+}
+
+/* ---------- fins ---------- */
+const FINS = {
+  dorsal: { le: [0.55, 0.38, 0.16, -0.10, -0.40, -0.62], te: [-0.50, -0.38, -0.36, -0.44, -0.58, -0.70], th: [0.15, 0.02] },
+  small: { le: [0.16, 0.10, 0.04, -0.03, -0.10, -0.16], te: [-0.16, -0.12, -0.12, -0.14, -0.17, -0.20], th: [0.06, 0.012] },
+  pect: { le: [0.32, 0.20, 0.04, -0.16, -0.38, -0.58], te: [-0.40, -0.32, -0.34, -0.42, -0.54, -0.66], th: [0.11, 0.015] },
+  upper: { le: [0.30, 0.22, 0.15, 0.09, 0.04, 0.00], te: [-0.30, -0.12, -0.06, -0.03, -0.03, -0.05], th: [0.10, 0.014] },
+  lower: { le: [0.24, 0.17, 0.11, 0.06, 0.02, -0.02], te: [-0.24, -0.09, -0.04, -0.02, -0.03, -0.06], th: [0.08, 0.012] }
+};
+function placeFin(geo, x, y, z, rx = 0, rz = 0) { const m = add(geo, finMat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); return m; }
+placeFin(fin(FINS.dorsal, 1.0, 1), -0.55, 0.40, 0);
+placeFin(fin(FINS.small, 0.30, 1), -2.45, 0.22, 0);
+placeFin(fin(FINS.small, 0.26, -1), -2.55, -0.08, 0);
+const pect = fin(FINS.pect, 1.05, 1), pelv = fin(FINS.small, 0.32, 1);
+for (const sg of [1, -1]) {
+  placeFin(pect, -0.85, -0.17, 0.42 * sg, sg * (PI / 2 + 0.38));
+  placeFin(pelv, -1.95, -0.12, 0.2 * sg, sg * (PI / 2 + 0.87));
+}
+placeFin(fin(FINS.upper, 1.25, 1), -3.18, 0.06, 0, 0, 50 * PI / 180);
+placeFin(fin(FINS.lower, 0.68, -1), -3.18, 0.06, 0, 0, -40 * PI / 180);
+
+/* ---------- camera module ---------- */
+{
+  const fx = frontX(0);
+  const box = add(new T.RoundedBoxGeometry(0.12, 0.21, 0.30, 4, 0.03), amberMat);
+  box.position.set(fx - 0.01, 0, 0);
+  const bezel = add(new T.CylinderGeometry(0.078, 0.082, 0.025, 48), bezelMat);
+  bezel.rotation.z = -PI / 2; bezel.position.set(fx + 0.055, 0, 0);
+  const lens = add(new T.SphereGeometry(0.062, 48, 24, 0, 2 * PI, 0, PI / 2.4), glassMat);
+  lens.rotation.z = -PI / 2; lens.position.set(fx + 0.055, 0, 0);
+  const iris = add(new T.TorusGeometry(0.066, 0.006, 12, 48), metalMat);
+  iris.rotation.y = PI / 2; iris.position.set(fx + 0.068, 0, 0);
+}
+
+/* ---------- LED lights ---------- */
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new T.CanvasTexture(c);
+})();
+const ledPos = [];
+for (const sg of [1, -1]) {
+  const z = 1.4 * sg, x = frontX(z), slope = (frontX(z + 0.01) - frontX(z - 0.01)) / 0.02;
+  const led = add(new T.CapsuleGeometry(0.032, 0.2, 8, 24), ledMat);
+  led.castShadow = false;
+  led.quaternion.setFromUnitVectors(Y, V(slope, 0, 1).normalize());
+  led.position.set(x - 0.008, 0, z);
+  const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xff3a2a, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  glow.scale.set(0.5, 0.26, 1); glow.position.set(x + 0.03, 0, z); glow.raycast = () => {};
+  drone.add(glow);
+  const pl = new T.PointLight(0xff3020, 0.7, 1.4, 2); pl.position.set(x + 0.12, 0, z); drone.add(pl);
+  ledPos.push(V(x + 0.03, 0.02, z));
+}
+
+/* ---------- rotatable ducted thrusters ---------- */
+const thrusters = [];
+function thruster(o) {
+  const pivot = new T.Group();
+  add(ring(o.rc - o.ar, () => o.rc + o.ar, () => o.ay, () => o.ay, 3), ductMat, pivot);
+  const hp = [[0, -1.3], [0.45, -1.25], [0.8, -1.0], [1, -0.6], [1, 0.5], [0.85, 0.75], [0.5, 0.9], [0, 0.95]]
+    .map(([r, y]) => new T.Vector2(r * o.hub, y * o.ay));
+  add(new T.LatheGeometry(hp, 40), metalMat, pivot);
+  const len = o.rc - o.ar - o.hub * 0.9 + 0.01;
+  for (let i = 0; i < 4; i++) {
+    const arm = new T.Group(); arm.rotation.y = i * PI / 2 + PI / 4; pivot.add(arm);
+    const s = add(new T.BoxGeometry(len, o.ay * 0.35, 0.012), ductMat, arm);
+    s.position.set(o.hub * 0.9 + len / 2, -o.ay * 0.6, 0);
+  }
+  const rotor = new T.Group(); pivot.add(rotor);
+  const bg = blade(o.hub * 0.85, o.rc - o.ar - 0.012, o.chord);
+  for (let i = 0; i < o.blades; i++) { const b = add(bg, bladeMat, rotor); b.rotation.y = i * 2 * PI / o.blades; }
+  if (o.grille) {
+    const d = add(new T.CircleGeometry(o.rc - o.ar + 0.004, 48), darkMat, pivot);
+    d.rotation.x = -PI / 2; d.position.y = o.ay * 0.8;
+  }
+  pivot.position.copy(o.pos);
+  drone.add(pivot);
+  const th = { pivot, rotor, tilt: o.tilt, spin: o.spin, target: new T.Quaternion() };
+  thrusters.push(th);
+  return th;
+}
+const SIDE = { rc: 0.315, ar: 0.035, ay: 0.10, hub: 0.06, chord: 0.10, blades: 7, tilt: 28 * PI / 180 };
+const CENT = { rc: 0.24, ar: 0.03, ay: 0.07, hub: 0.05, chord: 0.075, blades: 6, tilt: 20 * PI / 180, grille: true };
+for (const sg of [1, -1]) {
+  const pod = add(ring(0.375,
+    f => { const inb = Math.max(0, -sg * Math.sin(f)), back = Math.max(0, -Math.cos(f)); return 0.47 + 0.2 * inb ** 1.5 + 0.07 * back * back; },
+    f => 0.10 + 0.06 * Math.max(0, -sg * Math.sin(f)),
+    f => 0.095 + 0.05 * Math.max(0, -sg * Math.sin(f)), 2.6), podMat);
+  pod.position.set(-0.15, 0.05, 0.98 * sg);
+  thruster({ ...SIDE, pos: V(-0.15, 0.05, 0.98 * sg), spin: sg });
+}
+for (const [x, y, sp] of [[0.45, -0.31, 1], [-1.05, -0.32, -1]]) {
+  const pod = add(ring(0.29, f => 0.37 + 0.04 * Math.cos(f) ** 2, () => 0.13, () => 0.075, 2.6), podMat);
+  pod.position.set(x, y, 0);
+  thruster({ ...CENT, pos: V(x, y, 0), spin: sp });
+}
+
+/* ---------- thrust direction arrow on the floor ---------- */
+const arrowMat = new T.MeshBasicMaterial({ color: 0x2f7de1, transparent: true, opacity: 0, depthWrite: false });
+const arrow = (() => {
+  const s = new T.Shape();
+  s.moveTo(-0.6, -0.11); s.lineTo(0.22, -0.11); s.lineTo(0.22, -0.3); s.lineTo(0.75, 0);
+  s.lineTo(0.22, 0.3); s.lineTo(0.22, 0.11); s.lineTo(-0.6, 0.11); s.closePath();
+  const g = new T.ShapeGeometry(s); g.rotateX(-PI / 2);
+  const m = new T.Mesh(g, arrowMat); m.scale.setScalar(2.4); m.position.y = -0.94; m.renderOrder = 1;
+  scene.add(m); return m;
+})();
+
+/* ---------- underwater environment ---------- */
+const ocean = new T.Group();
+scene.add(ocean);
+const WATER = 0x0a3d5a;
+const fog = new T.FogExp2(WATER, 0.042);
+const U = { uTime: { value: 0 }, uCaus: { value: 1 } };
+
+// Moving light caustics on up-facing surfaces (seabed, rocks, top of the drone).
+const CAUSTIC = `
+float caustic(vec2 p, float t){
+  vec2 i = p; float c = 1.0; float inten = 0.005;
+  for (int n = 0; n < 4; n++) {
+    float tt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+  }
+  c /= 4.0; c = 1.17 - pow(c, 1.4);
+  return min(pow(abs(c), 8.0), 1.5);
+}
+`;
+function caustics(mat, strength) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uCaus = U.uCaus; sh.uniforms.uCStr = { value: strength };
+    sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vCW;\nuniform float uTime;\nuniform float uCaus;\nuniform float uCStr;\n' + CAUSTIC +
+      sh.fragmentShader.replace('#include <output_fragment>',
+        'float cUp = max(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0);\n' +
+        'outgoingLight += vec3(0.72, 0.93, 1.0) * caustic(vCW.xz * 1.1 - 250.0, uTime * 0.5) * cUp * cUp * uCStr * uCaus;\n' +
+        '#include <output_fragment>');
+  };
+}
+[hullMat, hamMat, finMat, podMat].forEach(m => caustics(m, 0.22));
+
+// value noise for terrain and rocks
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); n += a; a *= 0.5; f *= 2.03; } return s / n; }
+const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+const seabedY = (x, z) => {
+  const r = Math.hypot(x, z), k = 0.12 + 0.88 * smooth(3, 13, r);
+  return -1.8 + ((fbm(x * 0.07 + 3, z * 0.07 + 9) - 0.5) * 3.2 + (fbm(x * 0.35, z * 0.35) - 0.5) * 0.35) * k + Math.max(0, r - 22) * 0.06;
+};
+
+// sky dome: water colour that brightens toward the surface, with the sun's glow overhead
+const skyGeo = new T.SphereGeometry(90, 64, 32);
+{
+  const p = skyGeo.attributes.position, col = new Float32Array(p.count * 3), c = new T.Color();
+  const deep = new T.Color(0x02101a), hor = new T.Color(WATER), top = new T.Color(0x3f9fc8), sun = new T.Color(0xd9f3ff);
+  const sd = V(0.25, 1, 0.15).normalize(), d = V();
+  for (let i = 0; i < p.count; i++) {
+    d.fromBufferAttribute(p, i).normalize();
+    if (d.y < 0) c.copy(hor).lerp(deep, Math.min(1, -d.y * 2.2) ** 0.8);
+    else c.copy(hor).lerp(top, d.y ** 0.75);
+    c.lerp(sun, Math.exp(-((1 - d.dot(sd)) * 14)) * 0.85);
+    c.convertSRGBToLinear();
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  skyGeo.setAttribute('color', new T.BufferAttribute(col, 3));
+}
+const skyMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, toneMapped: false, depthWrite: false });
+const sky = new T.Mesh(skyGeo, skyMat); sky.renderOrder = -1; ocean.add(sky);
+const oceanEnv = (() => { const s = new T.Scene(); s.add(new T.Mesh(skyGeo, skyMat)); return pmrem.fromScene(s, 0.02).texture; })();
+
+// sand: rippled, speckled and tileable
+const sand = (() => {
+  const S = 512, C = canvas(S, S), B = canvas(S, S), c = C.getContext('2d'), b = B.getContext('2d');
+  const cd = c.createImageData(S, S), bd = b.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const w = Math.sin(x / S * 2 * PI * 6 + 1.3 * Math.sin(y / S * 2 * PI * 2) + 0.4 * Math.sin(y / S * 2 * PI * 5));
+    const rip = ((w + 1) / 2) ** 1.6, n = Math.random(), i = (y * S + x) * 4;
+    const h = 0.55 * rip + 0.45 * n; bd.data[i] = bd.data[i + 1] = bd.data[i + 2] = h * 255; bd.data[i + 3] = 255;
+    let s = 0.8 + 0.18 * rip + (n - 0.5) * 0.24, q = Math.random();
+    if (q < 0.012) s *= 0.5; else if (q < 0.018) s *= 1.25;
+    cd.data[i] = Math.min(255, 196 * s); cd.data[i + 1] = Math.min(255, 180 * s); cd.data[i + 2] = Math.min(255, 148 * s); cd.data[i + 3] = 255;
+  }
+  c.putImageData(cd, 0, 0); b.putImageData(bd, 0, 0);
+  return { map: tex(C, true, [26, 26]), bumpMap: tex(B, false, [26, 26]) };
+})();
+const seabedMat = M({ ...sand, bumpScale: 0.03, roughness: 1, vertexColors: true }, T.MeshStandardMaterial);
+caustics(seabedMat, 0.85);
+{
+  const g = new T.PlaneGeometry(100, 100, 220, 220); g.rotateX(-PI / 2);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i); p.setY(i, seabedY(x, z));
+    const tone = 0.5 + 0.32 * fbm(x * 0.13 + 7, z * 0.13 - 4), alg = smooth(0.55, 0.8, fbm(x * 0.09 - 11, z * 0.09 + 5));
+    col[i * 3] = tone * (1 - 0.35 * alg); col[i * 3 + 1] = tone * (1 - 0.12 * alg); col[i * 3 + 2] = tone * (1 - 0.4 * alg);
+  }
+  g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = new T.Mesh(g, seabedMat); m.receiveShadow = true; ocean.add(m);
+}
+
+// rocks
+const rockMat = M({ vertexColors: true, roughness: 0.95 }, T.MeshStandardMaterial);
+caustics(rockMat, 0.5);
+function rockGeo(seed, r) {
+  let g = new T.IcosahedronGeometry(r, 4); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  g = T.BufferGeometryUtils.mergeVertices(g);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3), v = V();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); const n = v.clone().normalize();
+    const d = fbm(n.x * 1.7 + seed, n.y * 1.7 + n.z * 1.3 + seed * 0.7, 5);
+    v.multiplyScalar(0.62 + 0.75 * d); v.y *= 0.6; p.setXYZ(i, v.x, v.y, v.z);
+    const sp = 0.6 + 0.6 * Math.random(), alg = smooth(0.3, 0.9, n.y) * 0.55;
+    col[i * 3] = (0.15 - 0.05 * alg) * sp; col[i * 3 + 1] = (0.14 + 0.03 * alg) * sp; col[i * 3 + 2] = (0.12 - 0.05 * alg) * sp;
+  }
+  g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.computeVertexNormals(); return g;
+}
+[[-4.6, -3.4, 0.9], [5.4, -4.2, 1.3], [-7.6, 2.6, 1.6], [8.6, 3.4, 1.1], [2.6, -8.6, 2.2], [-3.2, -9.2, 1.8], [-11, -6, 2.6],
+ [12, -9, 3], [0.5, 10, 2], [-9, 9, 1.4], [6.6, 8, 1.7], [-2, 3.9, 0.5], [3.3, 3, 0.4], [-5.6, -0.9, 0.35], [4.2, -2.4, 0.3], [-14, 1, 3.2], [15, 2, 2.8]]
+  .forEach(([x, z, r], i) => {
+    const m = new T.Mesh(rockGeo(i * 3.7, r), rockMat);
+    m.position.set(x, seabedY(x, z) + r * 0.12, z); m.rotation.y = i * 1.9;
+    m.castShadow = m.receiveShadow = true; ocean.add(m);
+  });
+
+// kelp that sways in the current
+const kelpMat = M({ color: 0x5a6a2b, roughness: 0.65, side: T.DoubleSide }, T.MeshStandardMaterial);
+kelpMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = U.uTime;
+  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float ph = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 0.9;
+    float bend = position.y * position.y * 0.09;
+    transformed.x += sin(uTime * 0.8 + ph + position.y * 0.9) * 0.3 * bend;
+    transformed.z += cos(uTime * 0.6 + ph * 1.3 + position.y * 0.7) * 0.18 * bend;`);
+};
+for (const [cx, cz] of [[-6.2, -5.5], [7.4, -6.4], [-9.5, 4.2], [4.6, 9.2], [-1.5, -12]]) {
+  for (let i = 0; i < 7; i++) {
+    const h = 1.4 + hash(i, cx * 10 | 0) * 2.2, g = new T.PlaneGeometry(0.17, h, 1, 18); g.translate(0, h / 2, 0);
+    const p = g.attributes.position;
+    for (let j = 0; j < p.count; j++) { const y = p.getY(j); p.setX(j, p.getX(j) * (1 - 0.6 * y / h) + 0.025 * Math.sin(y * 9)); }
+    g.computeVertexNormals();
+    const x = cx + (hash(i, 7) - 0.5) * 1.4, z = cz + (hash(i, 13) - 0.5) * 1.4;
+    const m = new T.Mesh(g, kelpMat); m.position.set(x, seabedY(x, z) - 0.05, z); m.rotation.y = hash(i, 21) * PI;
+    ocean.add(m);
+  }
+}
+
+// light shafts from the surface
+const shaftTex = (() => {
+  const W = 64, H = 256, C = canvas(W, H), g = C.getContext('2d'), d = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = (1 - y / H) ** 1.4 * Math.exp(-(((x - W / 2) / (W * 0.22)) ** 2)), i = (y * W + x) * 4;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = a * 255;
+  }
+  g.putImageData(d, 0, 0); return new T.CanvasTexture(C);
+})();
+const shafts = [[-3, -4, 1.6], [2.2, -6, 2.4], [6, -1.5, 1.3], [-6.5, 1, 2], [0.4, -10, 3], [9, -7, 2.2], [-9, -8, 2.6], [3.5, 5, 1.5]].map(([x, z, w], i) => {
+  const m = new T.Mesh(new T.PlaneGeometry(w, 16).translate(0, -8, 0),
+    new T.MeshBasicMaterial({ map: shaftTex, color: 0xbfe9ff, transparent: true, opacity: 0.1, blending: T.AdditiveBlending, depthWrite: false, fog: false, side: T.DoubleSide }));
+  m.position.set(x, 10, z); m.userData.ph = i * 1.7; ocean.add(m); return m;
+});
+
+// marine snow
+const dust = (() => {
+  const n = 1400, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 28; p[i * 3 + 1] = Math.random() * 9 - 2; p[i * 3 + 2] = (Math.random() - 0.5) * 24; }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3));
+  const m = new T.Points(g, new T.PointsMaterial({ size: 0.04, map: glowTex, color: 0xd2f1ff, transparent: true, opacity: 0.55, depthWrite: false }));
+  ocean.add(m); return m;
+})();
+
+/* ---------- labels ---------- */
+const TAGS = [
+  ['Camera', V(frontX(0) + 0.09, 0.1, 0)],
+  ['LED light', ledPos[0]], ['LED light', ledPos[1]],
+  ['Side thruster', V(-0.15, 0.16, 1.36)], ['Side thruster', V(-0.15, 0.16, -1.36)],
+  ['Center thruster, front', V(0.45, -0.44, 0)], ['Center thruster, rear', V(-1.05, -0.44, 0)]
+];
+const tagLayer = $('#tags');
+const tags = TAGS.map(([name, p]) => {
+  const el = document.createElement('div'); el.className = 'tag hide';
+  el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = name;
+  tagLayer.appendChild(el); return { el, p, vis: true };
+});
+
+/* ---------- state + UI ---------- */
+const state = { spin: !reduce, auto: !reduce, labels: true, scene: 'ocean', thrust: 'level' };
+const bank = { x: 0, z: 0 };
+let propSpeed = 0, arrowTarget = 0;
+const DIRS = {
+  level: { v: null, txt: 'All four motors upright' },
+  fwd: { v: V(1, 0, 0), rot: 0, bx: 0, bz: -0.045, txt: 'Motors tilt toward the nose' },
+  back: { v: V(-1, 0, 0), rot: PI, bx: 0, bz: 0.045, txt: 'Motors tilt toward the tail' },
+  left: { v: V(0, 0, -1), rot: PI / 2, bx: -0.05, bz: 0, txt: 'Motors tilt to port' },
+  right: { v: V(0, 0, 1), rot: -PI / 2, bx: 0.05, bz: 0, txt: 'Motors tilt to starboard' }
+};
+function setThrust(k) {
+  state.thrust = k; const d = DIRS[k];
+  for (const th of thrusters) {
+    if (!d.v) th.target.identity();
+    else th.target.setFromUnitVectors(Y, d.v.clone().multiplyScalar(Math.sin(th.tilt)).add(Y.clone().multiplyScalar(Math.cos(th.tilt))));
+  }
+  bank.x = d.bx || 0; bank.z = d.bz || 0;
+  arrowTarget = d.v ? 0.42 : 0;
+  if (d.v) arrow.rotation.y = d.rot;
+  document.querySelectorAll('#thrust button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dir === k)));
+  $('#readout').textContent = d.txt;
+}
+function setToggle(k, on) {
+  state[k] = on;
+  $('#g-' + k).setAttribute('aria-pressed', String(on));
+  if (k === 'auto') controls.autoRotate = on;
+  if (k === 'labels') tagLayer.hidden = !on;
+}
+function setScene(k) {
+  state.scene = k; const o = k === 'ocean';
+  document.body.classList.toggle('ocean', o);
+  ocean.visible = o; ground.visible = !o;
+  scene.fog = o ? fog : null;
+  scene.environment = o ? oceanEnv : studioEnv;
+  key.color.set(o ? 0xd4f0ff : 0xffffff); key.intensity = o ? 2.4 : 2.3; key.position.set(o ? 1.5 : 3, o ? 10 : 9, o ? 2.5 : 4);
+  hemi.color.set(o ? 0x7cc6ea : 0xffffff); hemi.groundColor.set(o ? 0x2d3a30 : 0xb9c2cb); hemi.intensity = o ? 0.55 : 0.35;
+  rim.color.set(o ? 0x4aa6d8 : 0xdfeaff); rim.intensity = o ? 0.7 : 0.9;
+  for (const m of mats) m.envMapIntensity = o ? 1.0 : 0.8;
+  U.uCaus.value = o ? 1 : 0;
+  renderer.toneMappingExposure = o ? 1.0 : 0.88;
+  arrow.position.y = o ? seabedY(0, 0) + 0.12 : -0.94;
+  arrowMat.color.set(o ? 0x7cc4ff : 0x2f7de1);
+  document.querySelectorAll('#scenes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === k)));
+}
+
+function fitDist() {
+  const vt = Math.tan(camera.fov * PI / 360);
+  return Math.min(Math.max(4.4 / (vt * camera.aspect), 3.0 / vt), 38);
+}
+const VIEWS = { persp: V(1, 0.62, -1.12), front: V(1, 0.08, 0), side: V(0, 0.06, -1), rear: V(-1, 0.12, 0), top: V(0.001, 1, -0.03), bottom: V(0.001, -1, -0.03) };
+let tween = null;
+function flyTo(pos, tgt, dur = 900) {
+  const s0 = new T.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const s1 = new T.Spherical().setFromVector3(pos.clone().sub(tgt));
+  let dt = s1.theta - s0.theta; if (dt > PI) dt -= 2 * PI; if (dt < -PI) dt += 2 * PI;
+  tween = { s0, s1, dt, t0: controls.target.clone(), t1: tgt.clone(), start: performance.now(), dur: reduce ? 1 : dur };
+}
+function setView(k, instant) {
+  const tgt = V(0, 0.2, 0), pos = VIEWS[k].clone().normalize().multiplyScalar(fitDist()).add(tgt);
+  if (instant) { camera.position.copy(pos); controls.target.copy(tgt); } else flyTo(pos, tgt);
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === k)));
+}
+
+$('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setToggle('auto', false); setView(b.dataset.view); } });
+$('#thrust').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThrust(b.dataset.dir); });
+$('#toggles').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setToggle(b.dataset.tog, !state[b.dataset.tog]); });
+$('#scenes').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setScene(b.dataset.scene); });
+controls.addEventListener('start', () => {
+  tween = null;
+  if (state.auto) setToggle('auto', false);
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+});
+
+const ray = new T.Raycaster(), ptr = new T.Vector2();
+renderer.domElement.addEventListener('dblclick', e => {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ptr, camera); ray.far = Infinity;
+  const hit = ray.intersectObject(drone, true)[0];
+  if (!hit) return;
+  const off = camera.position.clone().sub(controls.target).multiplyScalar(0.55);
+  if (off.length() < 1.6) off.setLength(1.6);
+  setToggle('auto', false);
+  flyTo(hit.point.clone().add(off), hit.point);
+});
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const off = Math.round((dock.offsetHeight + 14 - head.offsetHeight) / 2);
+  camera.setViewOffset(w, h, 0, Math.max(0, off), w, h);
+  camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize);
+ro.observe(stage);
+resize();
+setView('persp', true);
+setToggle('auto', state.auto);
+setToggle('spin', state.spin);
+setScene('ocean');
+setThrust('level');
+
+/* ---------- loop ---------- */
+const clock = new T.Clock();
+const wp = new T.Vector3(), dir = new T.Vector3();
+let frame = 0;
+const ease = k => k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+function updateTags() {
+  if (!state.labels) return;
+  const w = stage.clientWidth, h = stage.clientHeight, occl = frame % 6 === 1;
+  for (const t of tags) {
+    drone.localToWorld(wp.copy(t.p));
+    if (occl) {
+      dir.copy(wp).sub(camera.position); const dist = dir.length(); dir.normalize();
+      ray.set(camera.position, dir); ray.far = dist;
+      const hit = ray.intersectObject(drone, true)[0];
+      t.vis = !hit || hit.distance > dist - 0.07;
+    }
+    wp.project(camera);
+    const off = wp.z > 1 || Math.abs(wp.x) > 1.1 || Math.abs(wp.y) > 1.1;
+    t.el.classList.toggle('hide', off);
+    t.el.classList.toggle('dim', !off && !t.vis);
+    t.el.style.transform = `translate(${((wp.x + 1) / 2 * w).toFixed(1)}px,${((1 - wp.y) / 2 * h).toFixed(1)}px)`;
+  }
+}
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  frame++;
+  if (tween) {
+    const k = Math.min(1, (performance.now() - tween.start) / tween.dur), e = ease(k), s = new T.Spherical(
+      tween.s0.radius + (tween.s1.radius - tween.s0.radius) * e,
+      tween.s0.phi + (tween.s1.phi - tween.s0.phi) * e,
+      tween.s0.theta + tween.dt * e);
+    controls.target.lerpVectors(tween.t0, tween.t1, e);
+    camera.position.setFromSpherical(s).add(controls.target);
+    if (k >= 1) tween = null;
+  }
+  const a = 1 - Math.exp(-dt * 3.5);
+  const goal = state.spin ? (state.thrust === 'level' ? 7 : 16) : 0;
+  propSpeed += (goal - propSpeed) * (1 - Math.exp(-dt * 2));
+  for (const th of thrusters) {
+    th.pivot.quaternion.slerp(th.target, a);
+    th.rotor.rotation.y += propSpeed * th.spin * dt;
+  }
+  const bob = reduce ? 0 : 1;
+  drone.position.y = 0.03 * Math.sin(t * 1.1) * bob;
+  drone.rotation.x += (bank.x + 0.008 * Math.sin(t * 0.7) * bob - drone.rotation.x) * a;
+  drone.rotation.z += (bank.z - drone.rotation.z) * a;
+  arrowMat.opacity += (arrowTarget - arrowMat.opacity) * a;
+  arrow.visible = arrowMat.opacity > 0.01;
+  if (ocean.visible) {
+    U.uTime.value = reduce ? 0 : t;
+    const p = dust.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i) - dt * 0.035; if (y < -2) y = 7;
+      p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.3 + i) * dt * 0.025);
+    }
+    p.needsUpdate = true;
+    for (const s of shafts) {
+      s.rotation.y = Math.atan2(camera.position.x - s.position.x, camera.position.z - s.position.z);
+      s.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.35 + s.userData.ph);
+    }
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  updateTags();
+}
+loading.hidden = true;
+loop();
+}
+</script>
+</body>
+</html>
