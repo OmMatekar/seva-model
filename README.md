@@ -1,6 +1,6 @@
-# Hammerhead Drone 3D Model
+# Trishul
 
-Interactive, realistically rendered 3D model of the hammerhead-shark underwater drone concept: four rotatable ducted thrusters, a front camera and two LED lights, shown on an ocean floor.
+Interactive, realistically rendered 3D model of Trishul, a hammerhead-shark underwater drone: four rotatable ducted thrusters with prop guards, a front camera, two LED lights and sensor domes at the head tips, shown on an ocean floor with fish, kelp, light rays and moving caustics.
 
 **[Open the live 3D model](https://rajryadav4.github.io/seva-model/)**
 
@@ -8,8 +8,8 @@ Interactive, realistically rendered 3D model of the hammerhead-shark underwater 
 
 - Drag to orbit, scroll or pinch to zoom, right-drag to pan
 - Double-click a part to focus on it
-- View: Perspective, Front, Side, Rear, Top, Bottom
-- Thrust: tilt the four thrusters for Forward, Backward, Left or Right
+- View: Perspective, Front, Side, Rear, Top, Bottom (also linkable, for example `#side`)
+- Thrust: Forward, Backward, Left, Right or Level, with the buttons, arrow keys or WASD (Space levels the motors)
 - Scene: Ocean floor or Studio
 
 ## Run locally

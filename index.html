@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hammerhead Drone</title>
-<meta name="claude:search" content="An interactive 3D model of an underwater drone shaped like a hammerhead shark, with four rotatable ducted thrusters, a front camera and two LED lights. Drag to orbit, scroll or pinch to zoom, jump to front, side, rear, top and bottom views, tilt the thrusters to see vectored thrust, and switch between a studio and an ocean scene. It works like a product turntable or CAD model viewer.">
+<title>Trishul</title>
+<meta name="claude:search" content="Trishul, an interactive 3D model of an underwater drone shaped like a hammerhead shark, with four rotatable ducted thrusters, a front camera, two LED lights and sensor domes, shown on an ocean floor with fish, kelp and light rays. Drag to orbit, zoom, jump to front, side, rear, top and bottom views, and tilt the thrusters with buttons or arrow keys to see vectored thrust and bubble trails. It works like a product turntable or CAD model viewer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -72,9 +72,9 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 <div id="stage"></div>
 <div id="tags"></div>
 <header class="top">
-  <h1>Hammerhead Drone</h1>
-  <p class="sub">Underwater drone concept with four rotatable ducted thrusters, a front camera and two LED lights, shown on the ocean floor.</p>
-  <p class="hint">Drag to orbit, scroll or pinch to zoom, right-drag to pan. Double-click a part to focus on it.</p>
+  <h1>Trishul</h1>
+  <p class="sub">Hammerhead-shark underwater drone with four rotatable ducted thrusters, a front camera, two LED lights and sensor domes, shown on the ocean floor.</p>
+  <p class="hint">Drag to orbit, scroll or pinch to zoom, right-drag to pan. Double-click a part to focus on it. Arrow keys or WASD tilt the thrusters.</p>
 </header>
 <div id="loading">Loading the 3D model…</div>
 <nav class="dock" aria-label="Model controls">
@@ -303,7 +303,7 @@ function screw(X, x, y, r) {
     g.strokeStyle = { c: '#59616a', b: '#404040', r: '#bbbbbb' }[k]; g.lineWidth = 1.5; line(g, x - r * 0.5, y, x + r * 0.5, y);
   });
 }
-function stamp(g, x, y, s, sx, sy) { g.save(); g.translate(x, y); g.scale(0.64 * sx, sy); g.fillText(s, 0, 0); g.restore(); }
+function stamp(g, x, y, s, sx, sy) { g.save(); g.translate(x, y); g.scale(0.95 * sx, sy); g.fillText(s, 0, 0); g.restore(); }
 
 const X0 = -3.35, X1 = 1.25;
 const bodyTex = paintSet(2048, 1024, (X, W, H) => {
@@ -324,9 +324,12 @@ const bodyTex = paintSet(2048, 1024, (X, W, H) => {
   [[-1.62, 0.215], [-1.22, 0.215], [-1.62, 0.285], [-1.22, 0.285]].forEach(([x, v]) => screw(X, ux(x), v * H, 6));
   const c = X.c;
   c.fillStyle = '#56606c'; c.fillRect(ux(-2.9), H * 0.018, ux(0.15) - ux(-2.9), 4); c.fillRect(ux(-2.9), H * 0.482 - 4, ux(0.15) - ux(-2.9), 4);
-  c.font = '700 40px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  stamp(c, ux(-2.05), H * 0.058, 'HH-01', 1, -1);
-  stamp(c, ux(-2.05), H * 0.442, 'HH-01', -1, 1);
+  c.font = '800 54px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  stamp(c, ux(-1.4), H * 0.075, 'TRISHUL', 1, -1);
+  stamp(c, ux(-1.4), H * 0.425, 'TRISHUL', -1, 1);
+  c.font = '600 22px Arial, Helvetica, sans-serif';
+  stamp(c, ux(-2.45), H * 0.06, 'HH-01', 1, -1);
+  stamp(c, ux(-2.45), H * 0.44, 'HH-01', -1, 1);
 });
 const L = 1.75;
 const hamTex = paintSet(2048, 1024, (X, W, H) => {
@@ -340,6 +343,19 @@ const hamTex = paintSet(2048, 1024, (X, W, H) => {
     g.fillStyle = { c: '#1f252c', b: '#1a1a1a', r: '#3a3a3a' }[k];
     for (const z of [-0.95, 0.95]) { rrect(g, uz(z) - 40, H * 0.72, 80, H * 0.06, 18); g.fill(); }
   });
+  for (const [g, col] of [[X.c, '#36404b'], [X.r, '#808080']]) {
+    const tri = (...q) => { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.lineTo(q[4], q[5]); g.closePath(); g.fill(); };
+    g.save(); g.translate(W / 2, H * 0.135); g.scale(W / (PI * L), 465);
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 0.018; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, 0.16); g.lineTo(0, -0.11); g.stroke();
+    g.beginPath(); g.moveTo(-0.085, -0.09); g.quadraticCurveTo(-0.085, 0.035, 0, 0.035); g.quadraticCurveTo(0.085, 0.035, 0.085, -0.09); g.stroke();
+    g.lineWidth = 0.012; line(g, -0.035, 0.07, 0.035, 0.07);
+    tri(0, -0.19, -0.027, -0.105, 0.027, -0.105);
+    tri(-0.085, -0.165, -0.108, -0.085, -0.062, -0.085);
+    tri(0.085, -0.165, 0.108, -0.085, 0.062, -0.085);
+    g.beginPath(); g.moveTo(0, 0.15); g.lineTo(-0.022, 0.18); g.lineTo(0, 0.21); g.lineTo(0.022, 0.18); g.closePath(); g.fill();
+    g.restore();
+  }
 });
 const finTex = paintSet(1024, 512, null, false);
 const podTex = paintSet(2048, 512, (X, W, H) => {
@@ -389,6 +405,7 @@ const darkMat = M({ color: 0x14181d, roughness: 0.75, side: T.DoubleSide });
 const amberMat = M({ color: 0xe6a70b, bumpMap: tex(blastC), bumpScale: 0.006, roughnessMap: tex(blastC), roughness: 0.7, metalness: 0.15, clearcoat: 0.35, clearcoatRoughness: 0.25 });
 const bezelMat = M({ color: 0x2a2f35, roughnessMap: tex(brushedC), roughness: 0.5, metalness: 0.85 });
 const glassMat = M({ color: 0x080b10, roughness: 0.03, clearcoat: 1, iridescence: 0.7, iridescenceIOR: 1.5 });
+const guardMat = M({ color: 0x23282e, roughness: 0.45, metalness: 0.7 });
 const ledMat = M({ color: 0xff5040, emissive: 0xff2a1a, emissiveIntensity: 2.4, roughness: 0.2 }, T.MeshStandardMaterial);
 
 const drone = new T.Group();
@@ -480,8 +497,34 @@ for (const sg of [1, -1]) {
   ledPos.push(V(x + 0.03, 0.02, z));
 }
 
+/* ---------- sensor domes at the head tips, lifting handle, comms antenna ---------- */
+const domePos = [];
+for (const sg of [1, -1]) {
+  const dome = add(new T.SphereGeometry(0.055, 32, 16, 0, 2 * PI, 0, PI / 2), glassMat);
+  dome.rotation.x = sg * PI / 2; dome.position.set(1.25, 0.01, (L - 0.02) * sg);
+  domePos.push(V(1.25, 0.03, (L + 0.03) * sg));
+}
+{
+  const h = add(new T.TorusGeometry(0.1, 0.016, 14, 40, PI), metalMat); h.position.set(0.5, 0.355, 0);
+  for (const dx of [-0.1, 0.1]) { const pad = add(new T.CylinderGeometry(0.03, 0.034, 0.025, 20), guardMat); pad.position.set(0.5 + dx, 0.36, 0); }
+  const ant = new T.Group(); ant.position.set(-1.95, 0.3, 0); ant.rotation.z = 0.22; drone.add(ant);
+  add(new T.CylinderGeometry(0.03, 0.036, 0.045, 20), guardMat, ant);
+  add(new T.CylinderGeometry(0.006, 0.009, 0.42, 10), darkMat, ant).position.y = 0.23;
+  add(new T.SphereGeometry(0.014, 12, 8), darkMat, ant).position.y = 0.45;
+}
+
 /* ---------- rotatable ducted thrusters ---------- */
 const thrusters = [];
+function guard(rIn, rOut, y, n) {
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const len = rOut - rIn, c = new T.CylinderGeometry(0.0045, 0.0045, len, 6);
+    c.rotateZ(PI / 2); c.translate(rIn + len / 2, y, 0); c.rotateY(i * 2 * PI / n); parts.push(c);
+  }
+  for (const k of [0.45, 0.75, 1]) { const t = new T.TorusGeometry(rOut * k, 0.0045, 6, 72); t.rotateX(PI / 2); t.translate(0, y, 0); parts.push(t); }
+  const cap = new T.CylinderGeometry(rIn, rIn, 0.012, 24); cap.translate(0, y, 0); parts.push(cap);
+  return T.BufferGeometryUtils.mergeBufferGeometries(parts);
+}
 function thruster(o) {
   const pivot = new T.Group();
   add(ring(o.rc - o.ar, () => o.rc + o.ar, () => o.ay, () => o.ay, 3), ductMat, pivot);
@@ -501,14 +544,15 @@ function thruster(o) {
     const d = add(new T.CircleGeometry(o.rc - o.ar + 0.004, 48), darkMat, pivot);
     d.rotation.x = -PI / 2; d.position.y = o.ay * 0.8;
   }
+  add(guard(o.hub * 0.6, o.rc - o.ar + 0.004, o.guardY * o.ay, 14), guardMat, pivot);
   pivot.position.copy(o.pos);
   drone.add(pivot);
-  const th = { pivot, rotor, tilt: o.tilt, spin: o.spin, target: new T.Quaternion() };
+  const th = { pivot, rotor, tilt: o.tilt, spin: o.spin, ay: o.ay, rIn: o.rc - o.ar, acc: 0, target: new T.Quaternion() };
   thrusters.push(th);
   return th;
 }
-const SIDE = { rc: 0.315, ar: 0.035, ay: 0.10, hub: 0.06, chord: 0.10, blades: 7, tilt: 28 * PI / 180 };
-const CENT = { rc: 0.24, ar: 0.03, ay: 0.07, hub: 0.05, chord: 0.075, blades: 6, tilt: 20 * PI / 180, grille: true };
+const SIDE = { rc: 0.315, ar: 0.035, ay: 0.10, hub: 0.06, chord: 0.10, blades: 7, tilt: 28 * PI / 180, guardY: 0.92 };
+const CENT = { rc: 0.24, ar: 0.03, ay: 0.07, hub: 0.05, chord: 0.075, blades: 6, tilt: 20 * PI / 180, grille: true, guardY: -0.92 };
 for (const sg of [1, -1]) {
   const pod = add(ring(0.375,
     f => { const inb = Math.max(0, -sg * Math.sin(f)), back = Math.max(0, -Math.cos(f)); return 0.47 + 0.2 * inb ** 1.5 + 0.07 * back * back; },
@@ -558,7 +602,7 @@ function caustics(mat, strength) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = U.uTime; sh.uniforms.uCaus = U.uCaus; sh.uniforms.uCStr = { value: strength };
     sh.vertexShader = 'varying vec3 vCW;\n' + sh.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\n vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      '#include <project_vertex>\n#ifdef USE_INSTANCING\n vCW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n vCW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = 'varying vec3 vCW;\nuniform float uTime;\nuniform float uCaus;\nuniform float uCStr;\n' + CAUSTIC +
       sh.fragmentShader.replace('#include <output_fragment>',
         'float cUp = max(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), 0.0);\n' +
@@ -635,8 +679,8 @@ caustics(seabedMat, 0.85);
 // rocks
 const rockMat = M({ vertexColors: true, roughness: 0.95 }, T.MeshStandardMaterial);
 caustics(rockMat, 0.5);
-function rockGeo(seed, r) {
-  let g = new T.IcosahedronGeometry(r, 4); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+function rockGeo(seed, r, det = 4) {
+  let g = new T.IcosahedronGeometry(r, det); g.deleteAttribute('normal'); g.deleteAttribute('uv');
   g = T.BufferGeometryUtils.mergeVertices(g);
   const p = g.attributes.position, col = new Float32Array(p.count * 3), v = V();
   for (let i = 0; i < p.count; i++) {
@@ -703,11 +747,106 @@ const dust = (() => {
   ocean.add(m); return m;
 })();
 
+// pebbles and shell fragments
+{
+  const n = 460, m = new T.InstancedMesh(rockGeo(91, 0.07, 1), rockMat, n), d = new T.Object3D(), c = new T.Color();
+  for (let i = 0; i < n; i++) {
+    const rr = 1.6 + Math.sqrt(Math.random()) * 13, a = Math.random() * 2 * PI, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    d.position.set(x, seabedY(x, z) + 0.005, z); d.rotation.set(Math.random() * 3, Math.random() * 6, Math.random() * 3);
+    d.scale.setScalar(0.5 + Math.random() * 1.8); d.updateMatrix(); m.setMatrixAt(i, d.matrix);
+    const shell = Math.random() < 0.18, g = 0.8 + Math.random() * 0.9;
+    m.setColorAt(i, shell ? c.setRGB(2.4, 2.2, 1.9) : c.setRGB(g, g * 0.97, g * 0.92));
+  }
+  m.receiveShadow = true; ocean.add(m);
+}
+
+// a school of small fish
+const fishMat = M({ color: 0xa9bfcc, metalness: 0.65, roughness: 0.3 }, T.MeshStandardMaterial);
+fishMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = U.uTime;
+  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float fid = float(gl_InstanceID);
+    float tw = clamp(-position.x / 0.2 + 0.25, 0.0, 1.3);
+    transformed.z += sin(uTime * 11.0 + fid * 1.7 + position.x * 22.0) * 0.024 * tw * tw;`);
+};
+const school = (() => {
+  const st = [], N = 24;
+  for (let i = 0; i < N; i++) {
+    const t = i / (N - 1), pr = Math.pow(Math.max(Math.sin(PI * Math.pow(t, 1.36)), 0), 0.7);
+    st.push({ s: -0.16 + 0.32 * t, cu: 0, cv: 0.004 * pr, a: 0.026 * pr + 0.0015, bt: 0.048 * pr + 0.0015, bb: 0.04 * pr + 0.0015, p: 2 });
+  }
+  const tailK = { le: [0.03, 0.022, 0.015, 0.008, 0.003, 0], te: [-0.03, -0.02, -0.012, -0.008, -0.008, -0.01], th: [0.008, 0.002] };
+  const up = fin(tailK, 0.075, 1); up.rotateZ(50 * PI / 180); up.translate(-0.15, 0, 0);
+  const dn = fin(tailK, 0.075, -1); dn.rotateZ(-50 * PI / 180); dn.translate(-0.15, 0, 0);
+  const geo = T.BufferGeometryUtils.mergeBufferGeometries([loft(st, 16, (s, u, v) => [s, v, u], false, false), up, dn]);
+  const n = 48, mesh = new T.InstancedMesh(geo, fishMat, n);
+  mesh.frustumCulled = false; ocean.add(mesh);
+  const off = Array.from({ length: n }, () => ({ x: (Math.random() - 0.5) * 2.8, y: (Math.random() - 0.5) * 0.9, z: (Math.random() - 0.5) * 1.8, ph: Math.random() * 6.3, s: 0.8 + Math.random() * 0.5 }));
+  return { mesh, off, d: new T.Object3D() };
+})();
+function swim(t) {
+  const R = 7, cx = -7, cz = 9, a0 = t * 0.11, { mesh, off, d } = school;
+  off.forEach((o, i) => {
+    const a = a0 + o.x / R, rr = R + o.z;
+    d.position.set(cx + Math.cos(a) * rr, 0.5 + o.y + 0.25 * Math.sin(t * 0.5 + o.ph), cz + Math.sin(a) * rr);
+    d.rotation.set(0, Math.atan2(-Math.cos(a), -Math.sin(a)) + 0.12 * Math.sin(t * 0.9 + o.ph), 0);
+    d.scale.setScalar(o.s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+// bubbles from the thruster outlets
+const bub = (() => {
+  const c = canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(255,255,255,0.08)'); gr.addColorStop(0.72, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.9, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(23, 22, 5, 0, 2 * PI); g.fill();
+  const n = 700, pos = new Float32Array(n * 3).fill(-999), size = new Float32Array(n), alpha = new Float32Array(n);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new T.BufferAttribute(size, 1));
+  geo.setAttribute('aAlpha', new T.BufferAttribute(alpha, 1));
+  const mat = new T.ShaderMaterial({
+    uniforms: { map: { value: new T.CanvasTexture(c) }, uScale: { value: 400 } },
+    vertexShader: 'attribute float aSize; attribute float aAlpha; varying float vA; uniform float uScale;\nvoid main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D map; varying float vA;\nvoid main(){ vec4 c = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vec3(0.86, 0.96, 1.0) * c.rgb, c.a * vA); }',
+    transparent: true, depthWrite: false
+  });
+  const pts = new T.Points(geo, mat); pts.frustumCulled = false; ocean.add(pts);
+  return { n, pos, size, alpha, vel: new Float32Array(n * 3), age: new Float32Array(n), life: new Float32Array(n), next: 0, geo, mat };
+})();
+const _q = new T.Quaternion(), _a = new T.Vector3(), _o = new T.Vector3();
+function spawnBubble(th) {
+  const i = bub.next++ % bub.n, rr = Math.sqrt(Math.random()) * th.rIn * 0.85, an = Math.random() * 2 * PI;
+  th.pivot.getWorldQuaternion(_q); _a.set(0, 1, 0).applyQuaternion(_q);
+  th.pivot.localToWorld(_o.set(Math.cos(an) * rr, -th.ay * 1.05, Math.sin(an) * rr));
+  const sp = 0.55 + Math.random() * 0.6;
+  bub.pos.set([_o.x, _o.y, _o.z], i * 3);
+  bub.vel.set([-_a.x * sp + (Math.random() - 0.5) * 0.12, -_a.y * sp, -_a.z * sp + (Math.random() - 0.5) * 0.12], i * 3);
+  bub.age[i] = 0; bub.life[i] = 2.2 + Math.random() * 2; bub.size[i] = 0.016 + Math.random() * 0.03;
+}
+function updateBubbles(dt, t) {
+  if (!reduce && state.spin) {
+    const rate = (state.thrust === 'level' ? 3 : 24) * propSpeed / 16;
+    for (const th of thrusters) { th.acc += rate * dt; while (th.acc >= 1) { th.acc--; spawnBubble(th); } }
+  }
+  const { pos, vel, age, life, alpha } = bub, drag = Math.exp(-1.6 * dt);
+  for (let i = 0; i < bub.n; i++) {
+    if (age[i] >= life[i]) { alpha[i] = 0; continue; }
+    age[i] += dt; const j = i * 3;
+    vel[j + 1] += 0.4 * dt; vel[j] *= drag; vel[j + 1] *= drag; vel[j + 2] *= drag;
+    pos[j] += vel[j] * dt + Math.sin(t * 6 + i) * 0.04 * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt + Math.cos(t * 5 + i) * 0.04 * dt;
+    const k = age[i] / life[i]; alpha[i] = Math.min(1, age[i] * 6) * (1 - k * k * k) * 0.85;
+  }
+  bub.geo.attributes.position.needsUpdate = true; bub.geo.attributes.aAlpha.needsUpdate = true; bub.geo.attributes.aSize.needsUpdate = true;
+}
+
 /* ---------- labels ---------- */
 const TAGS = [
   ['Camera', V(frontX(0) + 0.09, 0.1, 0)],
   ['LED light', ledPos[0]], ['LED light', ledPos[1]],
   ['Side thruster', V(-0.15, 0.16, 1.36)], ['Side thruster', V(-0.15, 0.16, -1.36)],
+  ['Sensor dome', domePos[0]], ['Sensor dome', domePos[1]],
   ['Center thruster, front', V(0.45, -0.44, 0)], ['Center thruster, rear', V(-1.05, -0.44, 0)]
 ];
 const tagLayer = $('#tags');
@@ -779,7 +918,14 @@ function setView(k, instant) {
   const tgt = V(0, 0.2, 0), pos = VIEWS[k].clone().normalize().multiplyScalar(fitDist()).add(tgt);
   if (instant) { camera.position.copy(pos); controls.target.copy(tgt); } else flyTo(pos, tgt);
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === k)));
+  if (!instant) try { history.replaceState(null, '', '#' + k); } catch (e) {}
 }
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h]) { setToggle('auto', false); setView(h); } });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = { ArrowUp: 'fwd', KeyW: 'fwd', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'level' }[e.code];
+  if (k) { e.preventDefault(); setThrust(k); }
+});
 
 $('#views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setToggle('auto', false); setView(b.dataset.view); } });
 $('#thrust').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThrust(b.dataset.dir); });
@@ -811,11 +957,14 @@ function resize() {
   const off = Math.round((dock.offsetHeight + 14 - head.offsetHeight) / 2);
   camera.setViewOffset(w, h, 0, Math.max(0, off), w, h);
   camera.updateProjectionMatrix();
+  bub.mat.uniforms.uScale.value = renderer.domElement.height / 2;
 }
 const ro = new ResizeObserver(resize);
 ro.observe(stage);
 resize();
-setView('persp', true);
+const startView = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'persp';
+if (startView !== 'persp') state.auto = false;
+setView(startView, true);
 setToggle('auto', state.auto);
 setToggle('spin', state.spin);
 setScene('ocean');
@@ -878,6 +1027,8 @@ function loop() {
       p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.3 + i) * dt * 0.025);
     }
     p.needsUpdate = true;
+    swim(reduce ? 0 : t);
+    updateBubbles(dt, t);
     for (const s of shafts) {
       s.rotation.y = Math.atan2(camera.position.x - s.position.x, camera.position.z - s.position.z);
       s.material.opacity = 0.07 + 0.05 * Math.sin(t * 0.35 + s.userData.ph);
