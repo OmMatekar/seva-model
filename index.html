@@ -314,14 +314,12 @@ const bodyTex = paintSet(2048, 1024, (X, W, H) => {
     g.fillStyle = { c: '#b1b9c2', b: '#d4d4d4', r: '#777777' }[k];
     for (const x of [-1.8, 0.3]) for (let y = 12; y < H; y += 22) { g.beginPath(); g.arc(ux(x) + 10, y, 2.6, 0, 2 * PI); g.fill(); }
     g.strokeStyle = SEAM[k]; g.lineWidth = k === 'c' ? 3 : 4;
-    rrect(g, ux(-1.66), H * 0.2, ux(-1.18) - ux(-1.66), H * 0.1, 14); g.stroke();
     g.fillStyle = { c: '#2a3037', b: '#0c0c0c', r: '#f2f2f2' }[k];
     [0.42, 0.49, 0.56, 0.63, 0.70].forEach(x => {
       rrect(g, ux(x) - 4, H * 0.935, 8, H * 0.055, 4); g.fill();
       rrect(g, ux(x) - 4, H * 0.51, 8, H * 0.055, 4); g.fill();
     });
   });
-  [[-1.62, 0.215], [-1.22, 0.215], [-1.62, 0.285], [-1.22, 0.285]].forEach(([x, v]) => screw(X, ux(x), v * H, 6));
   const c = X.c;
   c.fillStyle = '#56606c'; c.fillRect(ux(-2.9), H * 0.018, ux(0.15) - ux(-2.9), 4); c.fillRect(ux(-2.9), H * 0.482 - 4, ux(0.15) - ux(-2.9), 4);
   c.font = '800 54px Arial, Helvetica, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -343,9 +341,9 @@ const hamTex = paintSet(2048, 1024, (X, W, H) => {
     g.fillStyle = { c: '#1f252c', b: '#1a1a1a', r: '#3a3a3a' }[k];
     for (const z of [-0.95, 0.95]) { rrect(g, uz(z) - 40, H * 0.72, 80, H * 0.06, 18); g.fill(); }
   });
-  for (const [g, col] of [[X.c, '#36404b'], [X.r, '#808080']]) {
+  for (const zc of [-1.0, 1.0]) for (const [g, col] of [[X.c, '#36404b'], [X.r, '#808080']]) {
     const tri = (...q) => { g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.lineTo(q[4], q[5]); g.closePath(); g.fill(); };
-    g.save(); g.translate(W / 2, H * 0.135); g.scale(W / (PI * L), 465);
+    g.save(); g.translate(uz(zc), H * 0.135); g.scale(W / (PI * L * Math.sqrt(1 - (zc / L) ** 2)), 465);
     g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 0.018; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(0, 0.16); g.lineTo(0, -0.11); g.stroke();
     g.beginPath(); g.moveTo(-0.085, -0.09); g.quadraticCurveTo(-0.085, 0.035, 0, 0.035); g.quadraticCurveTo(0.085, 0.035, 0.085, -0.09); g.stroke();
@@ -415,6 +413,20 @@ function add(geo, mat, parent = drone) {
   const m = new T.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
 }
 
+/* ---------- through-holes for the centre ducts ---------- */
+const HOLES = [[1.38, 0.24], [-1.5, 0.27]];
+function cutHoles(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    if (prev) prev(sh);
+    sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLoc = position;');
+    sh.fragmentShader = 'varying vec3 vLoc;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n' +
+      HOLES.map(([x, r]) => `if (length(vLoc.xz - vec2(${x.toFixed(3)}, 0.0)) < ${r.toFixed(3)}) discard;`).join('\n'));
+  };
+}
+const holeDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+cutHoles(holeDepth);
+
 /* ---------- body ---------- */
 const BW = [0.03, 0.12, 0.21, 0.31, 0.42, 0.53, 0.62, 0.66, 0.63, 0.50, 0.22];
 const BT = [0.04, 0.12, 0.20, 0.27, 0.34, 0.40, 0.44, 0.45, 0.40, 0.27, 0.10];
@@ -426,7 +438,7 @@ const BC = [0.06, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01, 0, 0, 0, 0];
     const t = i / (N - 1);
     st.push({ s: X0 + (X1 - X0) * t, cu: 0, cv: cr(BC, t), a: cr(BW, t), bt: cr(BT, t), bb: cr(BB, t), p: 2.4 });
   }
-  add(loft(st, 72, (s, u, v) => [s, v, u], false, false), hullMat);
+  add(loft(st, 72, (s, u, v) => [s, v, u], false, false), hullMat).customDepthMaterial = holeDepth;
 }
 
 /* ---------- hammer head (cephalofoil) ---------- */
@@ -439,7 +451,7 @@ const frontX = z => { const zn = z / L; return 1.3 - 0.06 * zn * zn + (0.47 - 0.
     st.push({ s: z, cu: 1.3 - 0.06 * zn * zn, a: Math.max((0.47 - 0.05 * zn * zn) * e, 0.002),
       bt: (0.2 - 0.03 * zn * zn) * e2 + 0.001, bb: (0.16 - 0.02 * zn * zn) * e2 + 0.001, p: 2.8 });
   }
-  add(loft(st, 72, (s, u, v) => [u, v, s], true, false), hamMat);
+  add(loft(st, 72, (s, u, v) => [u, v, s], true, false), hamMat).customDepthMaterial = holeDepth;
 }
 
 /* ---------- fins ---------- */
@@ -465,14 +477,16 @@ placeFin(fin(FINS.lower, 0.68, -1), -3.18, 0.06, 0, 0, -40 * PI / 180);
 /* ---------- camera module ---------- */
 {
   const fx = frontX(0);
-  const box = add(new T.RoundedBoxGeometry(0.12, 0.21, 0.30, 4, 0.03), amberMat);
-  box.position.set(fx - 0.01, 0, 0);
-  const bezel = add(new T.CylinderGeometry(0.078, 0.082, 0.025, 48), bezelMat);
-  bezel.rotation.z = -PI / 2; bezel.position.set(fx + 0.055, 0, 0);
-  const lens = add(new T.SphereGeometry(0.062, 48, 24, 0, 2 * PI, 0, PI / 2.4), glassMat);
-  lens.rotation.z = -PI / 2; lens.position.set(fx + 0.055, 0, 0);
-  const iris = add(new T.TorusGeometry(0.066, 0.006, 12, 48), metalMat);
-  iris.rotation.y = PI / 2; iris.position.set(fx + 0.068, 0, 0);
+  const box = add(new T.RoundedBoxGeometry(0.1, 0.15, 0.26, 4, 0.035), amberMat);
+  box.position.set(fx - 0.045, 0, 0);
+  const well = add(new T.CircleGeometry(0.05, 48), bezelMat);
+  well.rotation.y = PI / 2; well.position.set(fx + 0.0055, 0, 0);
+  const bezel = add(new T.TorusGeometry(0.054, 0.008, 12, 48), bezelMat);
+  bezel.rotation.y = PI / 2; bezel.position.set(fx + 0.006, 0, 0);
+  const lens = add(new T.SphereGeometry(0.05, 48, 24, 0, 2 * PI, 0, PI / 5), glassMat);
+  lens.rotation.z = -PI / 2; lens.position.set(fx + 0.005 - 0.05 * Math.cos(PI / 5), 0, 0);
+  const iris = add(new T.TorusGeometry(0.038, 0.004, 10, 40), metalMat);
+  iris.rotation.y = PI / 2; iris.position.set(fx + 0.008, 0, 0);
 }
 
 /* ---------- LED lights ---------- */
@@ -552,7 +566,6 @@ function thruster(o) {
   return th;
 }
 const SIDE = { rc: 0.315, ar: 0.035, ay: 0.10, hub: 0.06, chord: 0.10, blades: 7, tilt: 28 * PI / 180, guardY: 0.92 };
-const CENT = { rc: 0.24, ar: 0.03, ay: 0.07, hub: 0.05, chord: 0.075, blades: 6, tilt: 20 * PI / 180, grille: true, guardY: -0.92 };
 for (const sg of [1, -1]) {
   const pod = add(ring(0.375,
     f => { const inb = Math.max(0, -sg * Math.sin(f)), back = Math.max(0, -Math.cos(f)); return 0.47 + 0.2 * inb ** 1.5 + 0.07 * back * back; },
@@ -561,11 +574,16 @@ for (const sg of [1, -1]) {
   pod.position.set(-0.15, 0.05, 0.98 * sg);
   thruster({ ...SIDE, pos: V(-0.15, 0.05, 0.98 * sg), spin: sg });
 }
-for (const [x, y, sp] of [[0.45, -0.31, 1], [-1.05, -0.32, -1]]) {
-  const pod = add(ring(0.29, f => 0.37 + 0.04 * Math.cos(f) ** 2, () => 0.13, () => 0.075, 2.6), podMat);
-  pod.position.set(x, y, 0);
-  thruster({ ...CENT, pos: V(x, y, 0), spin: sp });
+const wallMat = M({ color: 0x353c43, roughness: 0.55, metalness: 0.35, side: T.DoubleSide });
+function throughDuct(x, R, y0, y1, o) {
+  const tube = add(new T.CylinderGeometry(R, R, y1 - y0, 64, 1, true), wallMat);
+  tube.position.set(x, (y0 + y1) / 2, 0);
+  const top = add(ring(R - 0.006, () => R + 0.075, () => 0.03, () => o.skirt[0], 2.6), podMat); top.position.set(x, y1, 0);
+  const bot = add(ring(R - 0.006, () => R + 0.075, () => o.skirt[1], () => 0.03, 2.6), podMat); bot.position.set(x, y0, 0);
+  thruster({ ...o, pos: V(x, (y0 + y1) / 2, 0) });
 }
+throughDuct(HOLES[0][0], HOLES[0][1], -0.165, 0.205, { rc: 0.185, ar: 0.028, ay: 0.075, hub: 0.045, chord: 0.07, blades: 6, tilt: 15 * PI / 180, guardY: 0.92, spin: 1, skirt: [0.05, 0.045] });
+throughDuct(HOLES[1][0], HOLES[1][1], -0.24, 0.375, { rc: 0.21, ar: 0.03, ay: 0.085, hub: 0.05, chord: 0.075, blades: 6, tilt: 18 * PI / 180, guardY: 0.92, spin: -1, skirt: [0.08, 0.075] });
 
 /* ---------- thrust direction arrow on the floor ---------- */
 const arrowMat = new T.MeshBasicMaterial({ color: 0x2f7de1, transparent: true, opacity: 0, depthWrite: false });
@@ -611,6 +629,7 @@ function caustics(mat, strength) {
   };
 }
 [hullMat, hamMat, finMat, podMat].forEach(m => caustics(m, 0.22));
+cutHoles(hullMat); cutHoles(hamMat);
 
 // value noise for terrain and rocks
 const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -760,6 +779,10 @@ const dust = (() => {
   m.receiveShadow = true; ocean.add(m);
 }
 
+// hide the seabed set when the camera goes below it (bottom view)
+ocean.children.forEach(c => { if (c.material === seabedMat || c.material === rockMat || c.material === kelpMat) c.userData.floor = true; });
+let below = false;
+
 // a school of small fish
 const fishMat = M({ color: 0xa9bfcc, metalness: 0.65, roughness: 0.3 }, T.MeshStandardMaterial);
 fishMat.onBeforeCompile = sh => {
@@ -843,11 +866,11 @@ function updateBubbles(dt, t) {
 
 /* ---------- labels ---------- */
 const TAGS = [
-  ['Camera', V(frontX(0) + 0.09, 0.1, 0)],
+  ['Camera', V(frontX(0) + 0.03, 0.05, 0)],
   ['LED light', ledPos[0]], ['LED light', ledPos[1]],
   ['Side thruster', V(-0.15, 0.16, 1.36)], ['Side thruster', V(-0.15, 0.16, -1.36)],
   ['Sensor dome', domePos[0]], ['Sensor dome', domePos[1]],
-  ['Center thruster, front', V(0.45, -0.44, 0)], ['Center thruster, rear', V(-1.05, -0.44, 0)]
+  ['Center thruster, front', V(1.38, 0.26, 0)], ['Center thruster, rear', V(-1.5, 0.43, 0)]
 ];
 const tagLayer = $('#tags');
 const tags = TAGS.map(([name, p]) => {
@@ -1027,6 +1050,8 @@ function loop() {
       p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t * 0.3 + i) * dt * 0.025);
     }
     p.needsUpdate = true;
+    const b = camera.position.y < seabedY(camera.position.x, camera.position.z);
+    if (b !== below) { below = b; ocean.children.forEach(c => { if (c.userData.floor) c.visible = !b; }); }
     swim(reduce ? 0 : t);
     updateBubbles(dt, t);
     for (const s of shafts) {
