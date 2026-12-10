@@ -2,7 +2,7 @@
 
 Interactive, realistically rendered 3D model of the hammerhead-shark underwater drone concept: four rotatable ducted thrusters, a front camera and two LED lights, shown on an ocean floor.
 
-**[Open the live 3D model](https://ommatekar.github.io/seva-model/)**
+**[Open the live 3D model](https://rajryadav4.github.io/seva-model/)**
 
 ## Controls
 
