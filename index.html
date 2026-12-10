@@ -556,15 +556,33 @@ for (const sg of [1, -1]) {
   thruster({ ...SIDE, pos: V(-0.15, 0.05, 0.98 * sg), spin: sg });
 }
 const wallMat = M({ color: 0x353c43, roughness: 0.55, metalness: 0.35, side: T.DoubleSide });
-function throughDuct(x, R, y0, y1, o) {
-  const tube = add(new T.CylinderGeometry(R, R, y1 - y0, 64, 1, true), wallMat);
-  tube.position.set(x, (y0 + y1) / 2, 0);
-  const top = add(ring(R - 0.006, () => R + 0.075, () => 0.03, () => o.skirt[0], 2.6), podMat); top.position.set(x, y1, 0);
-  const bot = add(ring(R - 0.006, () => R + 0.075, () => o.skirt[1], () => 0.03, 2.6), podMat); bot.position.set(x, y0, 0);
-  thruster({ ...o, pos: V(x, (y0 + y1) / 2, 0) });
+// hull surface heights, used so each duct's wall and rim follow the skin exactly
+function bodySurf(x, z, top) {
+  const t = (x - X0) / (X1 - X0), a = cr(BW, t), k = Math.pow(Math.max(0, 1 - Math.abs(z / a) ** 2.4), 1 / 2.4);
+  return cr(BC, t) + (top ? cr(BT, t) : -cr(BB, t)) * k;
 }
-throughDuct(HOLES[0][0], HOLES[0][1], -0.165, 0.205, { rc: 0.185, ar: 0.028, ay: 0.075, hub: 0.045, chord: 0.07, blades: 6, tilt: 15 * PI / 180, guardY: 0.92, spin: 1, skirt: [0.05, 0.045] });
-throughDuct(HOLES[1][0], HOLES[1][1], -0.24, 0.375, { rc: 0.21, ar: 0.03, ay: 0.085, hub: 0.05, chord: 0.075, blades: 6, tilt: 18 * PI / 180, guardY: 0.92, spin: -1, skirt: [0.08, 0.075] });
+function headSurf(x, z, top) {
+  const zn = z / L, e = env(zn), e2 = e ** 0.85, cu = 1.3 - 0.06 * zn * zn, a = Math.max((0.47 - 0.05 * zn * zn) * e, 0.002);
+  const b = top ? (0.2 - 0.03 * zn * zn) * e2 + 0.001 : (0.16 - 0.02 * zn * zn) * e2 + 0.001;
+  const k = Math.pow(Math.max(0, 1 - Math.abs((x - cu) / a) ** 2.8), 1 / 2.8);
+  return (top ? 1 : -1) * b * k;
+}
+function flushDuct(x, R, surf, o) {
+  const n = 96, pos = [], idx = [], top = [], bot = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n * 2 * PI, px = x + R * Math.cos(f), pz = R * Math.sin(f), yt = surf(px, pz, true), yb = surf(px, pz, false);
+    pos.push(px, yb, pz, px, yt, pz);
+    if (i < n) { top.push(V(px, yt, pz)); bot.push(V(px, yb, pz)); }
+  }
+  for (let i = 0; i < n; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  add(g, wallMat);
+  for (const pts of [top, bot]) add(new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 192, 0.01, 8, true), podMat);
+  thruster({ ...o, pos: V(x, (surf(x, 0, true) + surf(x, 0, false)) / 2, 0) });
+}
+flushDuct(HOLES[0][0], HOLES[0][1], headSurf, { rc: 0.185, ar: 0.028, ay: 0.075, hub: 0.045, chord: 0.07, blades: 6, tilt: 15 * PI / 180, guardY: 0.92, spin: 1 });
+flushDuct(HOLES[1][0], HOLES[1][1], bodySurf, { rc: 0.21, ar: 0.03, ay: 0.085, hub: 0.05, chord: 0.075, blades: 6, tilt: 18 * PI / 180, guardY: 0.92, spin: -1 });
 
 /* ---------- thrust direction arrow on the floor ---------- */
 const arrowMat = new T.MeshBasicMaterial({ color: 0x2f7de1, transparent: true, opacity: 0, depthWrite: false });
